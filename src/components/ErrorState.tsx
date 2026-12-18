@@ -10,11 +10,11 @@ export function ErrorState({ message, onRetry, compact = false }: ErrorStateProp
       role="alert"
       className={
         compact
-          ? 'flex flex-col items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-center'
-          : 'mx-auto flex max-w-md flex-col items-center gap-4 rounded-xl border border-red-200 bg-red-50 p-8 text-center'
+          ? 'flex flex-col items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-center dark:border-red-900 dark:bg-red-950'
+          : 'mx-auto flex max-w-md flex-col items-center gap-4 rounded-xl border border-red-200 bg-red-50 p-8 text-center dark:border-red-900 dark:bg-red-950'
       }
     >
-      <p className="font-medium text-red-800">{message}</p>
+      <p className="font-medium text-red-800 dark:text-red-200">{message}</p>
       <button
         type="button"
         onClick={onRetry}

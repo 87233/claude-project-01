@@ -3,8 +3,10 @@ import { ErrorState } from './components/ErrorState'
 import { SearchBar } from './components/SearchBar'
 import { ShowCard } from './components/ShowCard'
 import { ShowCardSkeleton } from './components/ShowCardSkeleton'
+import { ThemeToggle } from './components/ThemeToggle'
 import { useShowSearch } from './hooks/useShowSearch'
 import { useShows } from './hooks/useShows'
+import { useTheme } from './hooks/useTheme'
 
 const GRID_CLASSES = 'grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'
 
@@ -16,19 +18,23 @@ function App() {
   const { phase, error, shows, hasMore, loadingMore, moreError, retry, loadMore } = useShows()
   const [query, setQuery] = useState('')
   const search = useShowSearch(query)
+  const { theme, toggleTheme } = useTheme()
   const isSearching = search.phase !== 'idle'
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto max-w-7xl px-4 py-6">
-          <h1 className="text-2xl font-bold">TV Show Catalog</h1>
-          {!isSearching && phase === 'ready' && (
-            <p className="mt-1 text-sm text-slate-500">{shows.length} shows loaded</p>
-          )}
-          {search.phase === 'ready' && search.shows.length > 0 && (
-            <p className="mt-1 text-sm text-slate-500">{search.shows.length} shows found</p>
-          )}
+    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-100">
+      <header className="border-b border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
+        <div className="mx-auto flex max-w-7xl items-start justify-between gap-4 px-4 py-6">
+          <div>
+            <h1 className="text-2xl font-bold">TV Show Catalog</h1>
+            {!isSearching && phase === 'ready' && (
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{shows.length} shows loaded</p>
+            )}
+            {search.phase === 'ready' && search.shows.length > 0 && (
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{search.shows.length} shows found</p>
+            )}
+          </div>
+          <ThemeToggle theme={theme} onToggle={toggleTheme} />
         </div>
       </header>
 
@@ -44,7 +50,7 @@ function App() {
           <ErrorState message={search.error} onRetry={search.retry} />
         )}
         {search.phase === 'ready' && search.shows.length === 0 && (
-          <p role="status" className="py-12 text-center text-slate-600">
+          <p role="status" className="py-12 text-center text-slate-600 dark:text-slate-300">
             No shows match "{search.query}".
           </p>
         )}
@@ -90,7 +96,7 @@ function App() {
                 <button
                   type="button"
                   onClick={loadMore}
-                  className="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                  className="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:bg-indigo-500 dark:hover:bg-indigo-400"
                 >
                   Show more
                 </button>
@@ -100,7 +106,7 @@ function App() {
         )}
       </main>
 
-      <footer className="border-t border-slate-200 py-6 text-center text-sm text-slate-500">
+      <footer className="border-t border-slate-200 py-6 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
         Data from{' '}
         <a href="https://www.tvmaze.com" target="_blank" rel="noreferrer" className="underline">
           TVmaze

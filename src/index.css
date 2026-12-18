@@ -1,1 +1,4 @@
 @import "tailwindcss";
+
+/* dark: variants follow the .dark class on <html> (set by the inline script in index.html and by useTheme). */
+@custom-variant dark (&:where(.dark, .dark *));
