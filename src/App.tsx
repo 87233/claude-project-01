@@ -3,10 +3,12 @@ import { ErrorState } from './components/ErrorState'
 import { SearchBar } from './components/SearchBar'
 import { ShowCard } from './components/ShowCard'
 import { ShowCardSkeleton } from './components/ShowCardSkeleton'
+import { ShowDetailsDialog } from './components/ShowDetailsDialog'
 import { ThemeToggle } from './components/ThemeToggle'
 import { useShowSearch } from './hooks/useShowSearch'
 import { useShows } from './hooks/useShows'
 import { useTheme } from './hooks/useTheme'
+import type { ShowDetailsData } from './lib/show'
 
 const GRID_CLASSES = 'grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'
 
@@ -19,6 +21,7 @@ function App() {
   const [query, setQuery] = useState('')
   const search = useShowSearch(query)
   const { theme, toggleTheme } = useTheme()
+  const [selected, setSelected] = useState<ShowDetailsData | null>(null)
   const isSearching = search.phase !== 'idle'
 
   return (
@@ -58,7 +61,7 @@ function App() {
           <ul className={GRID_CLASSES} aria-label="Search results">
             {search.shows.map((show) => (
               <li key={show.id}>
-                <ShowCard show={show} />
+                <ShowCard show={show} onOpen={() => setSelected(show.details)} />
               </li>
             ))}
           </ul>
@@ -77,7 +80,7 @@ function App() {
             <ul className={GRID_CLASSES} aria-label="Shows">
               {shows.map((show) => (
                 <li key={show.id}>
-                  <ShowCard show={show} />
+                  <ShowCard show={show} onOpen={() => setSelected(show.details)} />
                 </li>
               ))}
             </ul>
@@ -117,6 +120,8 @@ function App() {
         </a>
         )
       </footer>
+
+      {selected !== null && <ShowDetailsDialog show={selected} onClose={() => setSelected(null)} />}
     </div>
   )
 }

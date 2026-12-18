@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { fetchShowsPage, HttpError } from '../api/tvmaze'
-import { toShowCard, type ShowCardData } from '../lib/show'
+import { toShowEntry, type ShowEntry } from '../lib/show'
 
 export type Phase = 'loading' | 'error' | 'ready'
 
@@ -20,7 +20,7 @@ export function describeError(error: unknown): string {
 export function useShows() {
   const [phase, setPhase] = useState<Phase>('loading')
   const [error, setError] = useState<string | null>(null)
-  const [shows, setShows] = useState<ShowCardData[]>([])
+  const [shows, setShows] = useState<ShowEntry[]>([])
   const [nextPage, setNextPage] = useState(0)
   const [hasMore, setHasMore] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -42,7 +42,7 @@ export function useShows() {
           setPhase('error')
           return
         }
-        const cards = result.shows.map(toShowCard)
+        const cards = result.shows.map(toShowEntry)
         setShows((prev) => (isFirstPage ? cards : [...prev, ...cards]))
         setNextPage(page + 1)
         setHasMore(!result.isLastPage)

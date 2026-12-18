@@ -16,6 +16,12 @@ export interface TvmazeShow {
   webChannel: TvmazeChannel | null
   image: { medium: string; original: string } | null
   summary: string | null
+  type?: string | null
+  language?: string | null
+  runtime?: number | null
+  averageRuntime?: number | null
+  ended?: string | null
+  externals?: { imdb: string | null } | null
 }
 
 export class HttpError extends Error {

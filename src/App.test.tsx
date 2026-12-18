@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TvmazeShow } from './api/tvmaze'
@@ -207,5 +207,145 @@ describe('App search', () => {
 
     expect(await screen.findByText('Found Later')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})
+
+describe('App show details dialog', () => {
+  const longSummary = `<p>${'Long description sentence. '.repeat(40)}The very end.</p>`
+
+  function detailedShow(): TvmazeShow {
+    return {
+      ...makeShow(1, 'Detailed Show'),
+      genres: ['Drama', 'Comedy', 'Crime', 'Thriller', 'Mystery'],
+      summary: longSummary,
+      type: 'Scripted',
+      language: 'English',
+      runtime: 60,
+      ended: null,
+      externals: { imdb: 'tt0000001' },
+    }
+  }
+
+  async function openDialog(show: TvmazeShow) {
+    fetchMock.mockResolvedValue(jsonResponse([show]))
+    render(<App />)
+    await userEvent.click(await screen.findByRole('button', { name: `Show details: ${show.name}` }))
+    return screen.getByRole('dialog', { name: show.name })
+  }
+
+  it('opens the dialog with full details on card click', async () => {
+    const dialog = await openDialog(detailedShow())
+
+    expect(within(dialog).getByText(/The very end\.$/)).toBeInTheDocument()
+    const genres = within(within(dialog).getByRole('list', { name: 'Genres' })).getAllByRole('listitem')
+    expect(genres.map((item) => item.textContent)).toEqual(['Drama', 'Comedy', 'Crime', 'Thriller', 'Mystery'])
+    expect(within(dialog).getByText('Scripted')).toBeInTheDocument()
+    expect(within(dialog).getByText('60 min')).toBeInTheDocument()
+    expect(within(dialog).getByText('Jan 1, 2020')).toBeInTheDocument()
+    expect(within(dialog).getByRole('link', { name: 'IMDb' })).toHaveAttribute('href', 'https://www.imdb.com/title/tt0000001/')
+    expect(within(dialog).getByRole('link', { name: 'TVmaze' })).toHaveAttribute('href', 'https://www.tvmaze.com/shows/1')
+    expect(within(dialog).queryByText('Ended')).not.toBeInTheDocument()
+    expect(document.body.style.overflow).toBe('hidden')
+  })
+
+  it('shows no empty, null or undefined values', async () => {
+    const dialog = await openDialog({
+      ...makeShow(2, 'Sparse Show'),
+      genres: null,
+      status: null,
+      premiered: null,
+      rating: null,
+      network: null,
+      summary: null,
+    })
+
+    expect(dialog.textContent).not.toMatch(/undefined|null|—/)
+    expect(within(dialog).queryByRole('list', { name: 'Genres' })).not.toBeInTheDocument()
+    for (const dd of dialog.querySelectorAll('dd')) expect(dd.textContent?.trim()).not.toBe('')
+    expect(dialog.querySelectorAll('dt')).toHaveLength(0)
+  })
+
+  it('closes with the close button', async () => {
+    document.body.style.overflow = ''
+    const dialog = await openDialog(detailedShow())
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(document.body.style.overflow).toBe('')
+  })
+
+  it('closes on a backdrop click but not on a click inside', async () => {
+    const dialog = await openDialog(detailedShow())
+
+    await userEvent.click(within(dialog).getByText(/The very end\.$/))
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+    await userEvent.click(dialog)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('stays open when a text selection ends on the backdrop', async () => {
+    const dialog = await openDialog(detailedShow())
+
+    fireEvent.pointerDown(within(dialog).getByText(/The very end\.$/))
+    fireEvent.click(dialog)
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('lets the keyboard focus the scrollable body', async () => {
+    const dialog = await openDialog(detailedShow())
+
+    within(dialog).getByRole('button', { name: 'Close' }).focus()
+    await userEvent.tab()
+
+    expect(document.activeElement).toBe(within(dialog).getByRole('region', { name: 'Detailed Show' }))
+  })
+
+  it('reserves the scrollbar width while open', async () => {
+    Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: window.innerWidth - 15 })
+    document.body.style.paddingRight = ''
+    try {
+      const dialog = await openDialog(detailedShow())
+      expect(document.body.style.paddingRight).toBe('15px')
+
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+      expect(document.body.style.paddingRight).toBe('')
+    } finally {
+      delete (document.documentElement as { clientWidth?: number }).clientWidth
+    }
+  })
+
+  it('closes when the browser closes the dialog with Escape', async () => {
+    const dialog = await openDialog(detailedShow())
+
+    dialog.removeAttribute('open')
+    fireEvent(dialog, new Event('close'))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('keeps the card title as a TVmaze link', async () => {
+    fetchMock.mockResolvedValue(jsonResponse([makeShow(1, 'Linked Show')]))
+    render(<App />)
+
+    const link = await screen.findByRole('link', { name: 'Linked Show' })
+    expect(link).toHaveAttribute('href', 'https://www.tvmaze.com/shows/1')
+    link.addEventListener('click', (event) => event.preventDefault())
+    await userEvent.click(link)
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('renders the card title as plain text for a non-http URL', async () => {
+    fetchMock.mockResolvedValue(jsonResponse([{ ...makeShow(1, 'Unsafe Show'), url: 'javascript:alert(1)' }]))
+    render(<App />)
+
+    const heading = await screen.findByRole('heading', { name: 'Unsafe Show' })
+    expect(within(heading).queryByRole('link')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show details: Unsafe Show' }))
+    expect(screen.getByRole('dialog', { name: 'Unsafe Show' })).toBeInTheDocument()
   })
 })

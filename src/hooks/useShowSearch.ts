@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { searchShows } from '../api/tvmaze'
-import { toShowCard, type ShowCardData } from '../lib/show'
+import { toShowEntry, type ShowEntry } from '../lib/show'
 import { describeError } from './useShows'
 
 export type SearchPhase = 'idle' | 'loading' | 'error' | 'ready'
@@ -9,7 +9,7 @@ export const SEARCH_DEBOUNCE_MS = 300
 
 interface SearchResult {
   key: string
-  shows: ShowCardData[]
+  shows: ShowEntry[]
   error: string | null
 }
 
@@ -25,7 +25,7 @@ export function useShowSearch(query: string) {
     const controller = new AbortController()
     const timer = setTimeout(() => {
       searchShows(trimmed, controller.signal)
-        .then((shows) => setResult({ key, shows: shows.map(toShowCard), error: null }))
+        .then((shows) => setResult({ key, shows: shows.map(toShowEntry), error: null }))
         .catch((err: unknown) => {
           if (controller.signal.aborted) return
           setResult({ key, shows: [], error: describeError(err) })
