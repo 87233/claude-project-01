@@ -1,6 +1,9 @@
+import { useState } from 'react'
 import { ErrorState } from './components/ErrorState'
+import { SearchBar } from './components/SearchBar'
 import { ShowCard } from './components/ShowCard'
 import { ShowCardSkeleton } from './components/ShowCardSkeleton'
+import { useShowSearch } from './hooks/useShowSearch'
 import { useShows } from './hooks/useShows'
 
 const GRID_CLASSES = 'grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'
@@ -11,26 +14,59 @@ function Skeletons({ count }: { count: number }) {
 
 function App() {
   const { phase, error, shows, hasMore, loadingMore, moreError, retry, loadMore } = useShows()
+  const [query, setQuery] = useState('')
+  const search = useShowSearch(query)
+  const isSearching = search.phase !== 'idle'
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto max-w-7xl px-4 py-6">
           <h1 className="text-2xl font-bold">TV Show Catalog</h1>
-          {phase === 'ready' && <p className="mt-1 text-sm text-slate-500">{shows.length} shows loaded</p>}
+          {!isSearching && phase === 'ready' && (
+            <p className="mt-1 text-sm text-slate-500">{shows.length} shows loaded</p>
+          )}
+          {search.phase === 'ready' && search.shows.length > 0 && (
+            <p className="mt-1 text-sm text-slate-500">{search.shows.length} shows found</p>
+          )}
         </div>
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-8">
-        {phase === 'loading' && (
+        <SearchBar value={query} onChange={setQuery} />
+
+        {search.phase === 'loading' && (
+          <div role="status" aria-busy="true" aria-label="Searching shows" className={GRID_CLASSES}>
+            <Skeletons count={5} />
+          </div>
+        )}
+        {search.phase === 'error' && search.error !== null && (
+          <ErrorState message={search.error} onRetry={search.retry} />
+        )}
+        {search.phase === 'ready' && search.shows.length === 0 && (
+          <p role="status" className="py-12 text-center text-slate-600">
+            No shows match "{search.query}".
+          </p>
+        )}
+        {search.phase === 'ready' && search.shows.length > 0 && (
+          <ul className={GRID_CLASSES} aria-label="Search results">
+            {search.shows.map((show) => (
+              <li key={show.id}>
+                <ShowCard show={show} />
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {!isSearching && phase === 'loading' && (
           <div role="status" aria-busy="true" aria-label="Loading shows" className={GRID_CLASSES}>
             <Skeletons count={12} />
           </div>
         )}
 
-        {phase === 'error' && error !== null && <ErrorState message={error} onRetry={retry} />}
+        {!isSearching && phase === 'error' && error !== null && <ErrorState message={error} onRetry={retry} />}
 
-        {phase === 'ready' && (
+        {!isSearching && phase === 'ready' && (
           <>
             <ul className={GRID_CLASSES} aria-label="Shows">
               {shows.map((show) => (

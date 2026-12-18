@@ -142,3 +142,70 @@ describe('App', () => {
     expect(fetchMock.mock.calls[2]?.[0]).toBe('https://api.tvmaze.com/shows?page=1')
   })
 })
+
+describe('App search', () => {
+  function mockApi(search: (query: string) => Response | Promise<Response>) {
+    fetchMock.mockImplementation((input) => {
+      const url = new URL(String(input))
+      if (url.pathname === '/search/shows') return Promise.resolve(search(url.searchParams.get('q') ?? ''))
+      return Promise.resolve(jsonResponse([makeShow(1, 'Catalog Show'), makeShow(2, 'Another Show')]))
+    })
+  }
+
+  function searchBox() {
+    return screen.getByRole('searchbox', { name: 'Search shows by title' })
+  }
+
+  it('shows only matching cards and restores the catalog when cleared', async () => {
+    mockApi(() => jsonResponse([{ score: 1, show: makeShow(10, 'The Office') }]))
+    render(<App />)
+    await screen.findByText('Catalog Show')
+
+    await userEvent.type(searchBox(), 'office')
+
+    expect(await screen.findByText('The Office')).toBeInTheDocument()
+    expect(screen.queryByText('Catalog Show')).not.toBeInTheDocument()
+    expect(screen.queryByText('Another Show')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument()
+    expect(screen.getByText('1 shows found')).toBeInTheDocument()
+    const searchCalls = fetchMock.mock.calls.filter(([url]) => String(url).includes('/search/shows'))
+    expect(searchCalls.map(([url]) => String(url))).toEqual(['https://api.tvmaze.com/search/shows?q=office'])
+
+    await userEvent.clear(searchBox())
+
+    expect(screen.getByText('Catalog Show')).toBeInTheDocument()
+    expect(screen.queryByText('The Office')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Show more' })).toBeInTheDocument()
+  })
+
+  it('shows a message when nothing is found', async () => {
+    mockApi(() => jsonResponse([]))
+    render(<App />)
+    await screen.findByText('Catalog Show')
+
+    await userEvent.type(searchBox(), 'zzqq')
+
+    expect(await screen.findByText('No shows match "zzqq".')).toBeInTheDocument()
+    expect(screen.queryByText('Catalog Show')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('shows an error with Retry when the search fails', async () => {
+    let fail = true
+    mockApi(() => {
+      if (fail) return Promise.reject(new TypeError('Failed to fetch'))
+      return jsonResponse([{ score: 1, show: makeShow(10, 'Found Later') }])
+    })
+    render(<App />)
+    await screen.findByText('Catalog Show')
+
+    await userEvent.type(searchBox(), 'later')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Network error')
+
+    fail = false
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+    expect(await screen.findByText('Found Later')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})

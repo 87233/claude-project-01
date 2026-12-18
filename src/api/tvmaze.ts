@@ -33,18 +33,40 @@ export interface ShowsPage {
   isLastPage: boolean
 }
 
+async function requestJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(`${API_BASE}${path}`, { signal })
+  if (!response.ok) {
+    throw new HttpError(response.status)
+  }
+  return (await response.json()) as T
+}
+
 /**
  * Loads one page of the TVmaze show index (up to 250 shows).
  * HTTP 404 marks the end of the index, so it returns an empty last page.
  */
 export async function fetchShowsPage(page: number, signal?: AbortSignal): Promise<ShowsPage> {
-  const response = await fetch(`${API_BASE}/shows?page=${page}`, { signal })
-  if (response.status === 404) {
-    return { shows: [], isLastPage: true }
+  try {
+    const shows = await requestJson<TvmazeShow[]>(`/shows?page=${page}`, signal)
+    return { shows, isLastPage: false }
+  } catch (error) {
+    if (error instanceof HttpError && error.status === 404) {
+      return { shows: [], isLastPage: true }
+    }
+    throw error
   }
-  if (!response.ok) {
-    throw new HttpError(response.status)
-  }
-  const shows = (await response.json()) as TvmazeShow[]
-  return { shows, isLastPage: false }
+}
+
+interface TvmazeSearchResult {
+  score: number
+  show: TvmazeShow
+}
+
+/**
+ * Searches shows by title (TVmaze fuzzy search, up to 10 results).
+ * No matches is HTTP 200 with an empty array.
+ */
+export async function searchShows(query: string, signal?: AbortSignal): Promise<TvmazeShow[]> {
+  const results = await requestJson<TvmazeSearchResult[]>(`/search/shows?q=${encodeURIComponent(query)}`, signal)
+  return results.map((result) => result.show)
 }
