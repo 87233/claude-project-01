@@ -1,0 +1,82 @@
+import { ErrorState } from './components/ErrorState'
+import { ShowCard } from './components/ShowCard'
+import { ShowCardSkeleton } from './components/ShowCardSkeleton'
+import { useShows } from './hooks/useShows'
+
+const GRID_CLASSES = 'grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'
+
+function Skeletons({ count }: { count: number }) {
+  return Array.from({ length: count }, (_, i) => <ShowCardSkeleton key={i} />)
+}
+
+function App() {
+  const { phase, error, shows, hasMore, loadingMore, moreError, retry, loadMore } = useShows()
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900">
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto max-w-7xl px-4 py-6">
+          <h1 className="text-2xl font-bold">TV Show Catalog</h1>
+          {phase === 'ready' && <p className="mt-1 text-sm text-slate-500">{shows.length} shows loaded</p>}
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-7xl px-4 py-8">
+        {phase === 'loading' && (
+          <div role="status" aria-busy="true" aria-label="Loading shows" className={GRID_CLASSES}>
+            <Skeletons count={12} />
+          </div>
+        )}
+
+        {phase === 'error' && error !== null && <ErrorState message={error} onRetry={retry} />}
+
+        {phase === 'ready' && (
+          <>
+            <ul className={GRID_CLASSES} aria-label="Shows">
+              {shows.map((show) => (
+                <li key={show.id}>
+                  <ShowCard show={show} />
+                </li>
+              ))}
+            </ul>
+
+            {loadingMore && (
+              <div role="status" aria-busy="true" aria-label="Loading more shows" className={`mt-6 ${GRID_CLASSES}`}>
+                <Skeletons count={5} />
+              </div>
+            )}
+
+            <div className="mt-8 flex justify-center">
+              {moreError !== null && !loadingMore && (
+                <ErrorState message={moreError} onRetry={loadMore} compact />
+              )}
+              {moreError === null && !loadingMore && hasMore && (
+                <button
+                  type="button"
+                  onClick={loadMore}
+                  className="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                >
+                  Show more
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </main>
+
+      <footer className="border-t border-slate-200 py-6 text-center text-sm text-slate-500">
+        Data from{' '}
+        <a href="https://www.tvmaze.com" target="_blank" rel="noreferrer" className="underline">
+          TVmaze
+        </a>{' '}
+        (
+        <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer" className="underline">
+          CC BY-SA 4.0
+        </a>
+        )
+      </footer>
+    </div>
+  )
+}
+
+export default App

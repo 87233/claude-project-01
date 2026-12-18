@@ -1,0 +1,66 @@
+import { useState } from 'react'
+import type { ShowCardData } from '../lib/show'
+
+interface ShowCardProps {
+  show: ShowCardData
+}
+
+export function ShowCard({ show }: ShowCardProps) {
+  const [imageFailed, setImageFailed] = useState(false)
+  const showPoster = show.posterUrl !== null && !imageFailed
+
+  return (
+    <article className="flex h-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="aspect-[2/3] w-full bg-slate-100">
+        {showPoster ? (
+          <img
+            src={show.posterUrl ?? undefined}
+            alt={`Poster: ${show.title}`}
+            loading="lazy"
+            className="h-full w-full object-cover"
+            onError={() => setImageFailed(true)}
+          />
+        ) : (
+          <div
+            className="flex h-full w-full items-center justify-center text-sm font-medium text-slate-400"
+            role="img"
+            aria-label={`No poster: ${show.title}`}
+          >
+            No image
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-1 flex-col gap-2 p-4">
+        <h2 className="text-base font-semibold leading-snug break-words text-slate-900">
+          <a href={show.url} target="_blank" rel="noreferrer" className="hover:underline">
+            {show.title}
+          </a>
+        </h2>
+
+        <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-sm text-slate-600">
+          <dt className="text-slate-400">Year</dt>
+          <dd>{show.year}</dd>
+          <dt className="text-slate-400">Rating</dt>
+          <dd>{show.rating}</dd>
+          <dt className="text-slate-400">Status</dt>
+          <dd className="break-words">{show.status}</dd>
+          <dt className="text-slate-400">Channel</dt>
+          <dd className="break-words">{show.channel}</dd>
+        </dl>
+
+        {show.genres.length > 0 && (
+          <ul className="flex flex-wrap gap-1" aria-label="Genres">
+            {show.genres.map((genre) => (
+              <li key={genre} className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700">
+                {genre}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <p className="line-clamp-4 text-sm break-words text-slate-700">{show.summary}</p>
+      </div>
+    </article>
+  )
+}
