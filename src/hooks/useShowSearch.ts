@@ -23,9 +23,13 @@ export function useShowSearch(query: string) {
   useEffect(() => {
     if (trimmed === '') return
     const controller = new AbortController()
+    const needle = trimmed.toLowerCase()
     const timer = setTimeout(() => {
       searchShows(trimmed, controller.signal)
-        .then((shows) => setResult({ key, shows: shows.map(toShowEntry), error: null }))
+        .then((shows) => {
+          const matches = shows.map(toShowEntry).filter((entry) => entry.title.toLowerCase().includes(needle))
+          setResult({ key, shows: matches, error: null })
+        })
         .catch((err: unknown) => {
           if (controller.signal.aborted) return
           setResult({ key, shows: [], error: describeError(err) })

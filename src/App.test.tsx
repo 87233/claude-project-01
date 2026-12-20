@@ -190,6 +190,45 @@ describe('App search', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  it('hides results whose title does not contain the query', async () => {
+    mockApi(() =>
+      jsonResponse([
+        { score: 2, show: makeShow(10, 'The Office') },
+        { score: 1, show: makeShow(11, 'Parks and Recreation') },
+      ]),
+    )
+    render(<App />)
+    await screen.findByText('Catalog Show')
+
+    await userEvent.type(searchBox(), 'office')
+
+    expect(await screen.findByText('The Office')).toBeInTheDocument()
+    expect(screen.queryByText('Parks and Recreation')).not.toBeInTheDocument()
+    expect(screen.getByText('1 shows found')).toBeInTheDocument()
+  })
+
+  it('matches the title case-insensitively', async () => {
+    mockApi(() => jsonResponse([{ score: 1, show: makeShow(10, 'The Office') }]))
+    render(<App />)
+    await screen.findByText('Catalog Show')
+
+    await userEvent.type(searchBox(), 'OFFICE')
+
+    expect(await screen.findByText('The Office')).toBeInTheDocument()
+    expect(screen.getByText('1 shows found')).toBeInTheDocument()
+  })
+
+  it('shows the no-match message when no title contains the query', async () => {
+    mockApi(() => jsonResponse([{ score: 1, show: makeShow(11, 'Parks and Recreation') }]))
+    render(<App />)
+    await screen.findByText('Catalog Show')
+
+    await userEvent.type(searchBox(), 'office')
+
+    expect(await screen.findByText('No shows match "office".')).toBeInTheDocument()
+    expect(screen.queryByText('Parks and Recreation')).not.toBeInTheDocument()
+  })
+
   it('shows an error with Retry when the search fails', async () => {
     let fail = true
     mockApi(() => {
